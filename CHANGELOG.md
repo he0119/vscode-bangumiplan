@@ -6,6 +6,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 ### Added
 
 - 支持把 `.bp` 文件与 Bangumi 动画收藏互相同步，写入前可逐条勾选确认。
@@ -97,7 +99,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Initial release
 
-[Unreleased]: https://github.com/he0119/vscode-bangumiplan/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/he0119/vscode-bangumiplan/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/he0119/vscode-bangumiplan/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/he0119/vscode-bangumiplan/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/he0119/vscode-bangumiplan/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/he0119/vscode-bangumiplan/compare/v0.2.0...v0.2.1
