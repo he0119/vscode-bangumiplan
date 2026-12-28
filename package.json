@@ -27,6 +27,43 @@
     "serialize-javascript": "^7.0.5"
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "bangumiplan.sync",
+        "title": "与 Bangumi 双向同步",
+        "category": "BangumiPlan",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "bangumiplan.syncToBangumi",
+        "title": "只把计划文件同步到 Bangumi",
+        "category": "BangumiPlan"
+      },
+      {
+        "command": "bangumiplan.syncFromBangumi",
+        "title": "只把 Bangumi 同步到计划文件",
+        "category": "BangumiPlan"
+      },
+      {
+        "command": "bangumiplan.setAccessToken",
+        "title": "设置 Bangumi 访问令牌",
+        "category": "BangumiPlan"
+      },
+      {
+        "command": "bangumiplan.clearAccessToken",
+        "title": "删除 Bangumi 访问令牌",
+        "category": "BangumiPlan"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "bangumiplan.sync",
+          "when": "editorLangId == bangumiplan",
+          "group": "navigation"
+        }
+      ]
+    },
     "languages": [
       {
         "id": "bangumiplan",

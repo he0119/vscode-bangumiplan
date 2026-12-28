@@ -7,6 +7,7 @@ const {
   locateEntrySegments,
   findBgmIdLinks,
 } = require("./parser");
+const { registerSyncCommands } = require("./syncCommand");
 
 const INSERT_CURRENT_TIME_ACTION_KIND = vscode.CodeActionKind.Refactor.append(
   "insertCurrentTime"
@@ -18,6 +19,7 @@ const INSERT_CURRENT_TIME_ACTION_KIND = vscode.CodeActionKind.Refactor.append(
 function activate(context) {
   console.log("BangumiPlan extension is now active!");
 
+  registerSyncCommands(context);
   context.subscriptions.push(
     vscode.languages.registerDocumentLinkProvider(
       { language: "bangumiplan" },

@@ -1,11 +1,15 @@
 # BangumiPlan 协作指南
 
-BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划，提供语法高亮、悬浮提示、BGM 链接和条目时间操作。
+BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划，提供语法高亮、悬浮提示、BGM 链接、条目时间操作和 Bangumi 收藏同步。
 
 ## 核心文件
 
 - `src/parser.js`：条目解析、片段定位、BGM 链接扫描、当前时间格式化。
 - `src/extension.js`：注册 VS Code provider 和 code action，调用 `parser.js`。
+- `src/plan.js`：解析整个 `.bp` 文件并重新生成内容，条目行的解析调用 `parser.js`。
+- `src/sync.js`：比较本地条目和 Bangumi 收藏，列出要做的更改；不联网，也不依赖 VS Code。
+- `src/bangumiApi.js`：访问 Bangumi 接口。
+- `src/syncCommand.js`：同步命令、访问令牌保存、确认界面和写入。
 - `syntaxes/bangumiplan.tmLanguage.json`：TextMate 语法高亮。
 - `language-configuration.json`：语言括号和自动闭合配置。
 - `test/*.test.js`：自动测试，文件名与 `src/` 下的源码对应，例如 `test/parser.test.js` 测试 `src/parser.js`。
@@ -34,6 +38,8 @@ BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划
 - Hover 使用 `locateEntrySegments()` 按字符位置判断标题、进度、说明、日期等片段；新增 token 时要维护对应 range。
 - BGM ID 使用 `[123456]`，链接目标是 `https://bgm.tv/subject/{id}`。
 - `src/parser.js` 导出的解析工具供扩展和测试共用，不要把重复解析逻辑写回 `src/extension.js`。
+- 同步时，本地文件和 Bangumi 的任何写入都必须先经用户勾选确认；看不懂的行要报错停止，不能跳过，否则重新生成文件时会丢失内容。
+- 改动同步规则时，同步更新 `README.md` 的“同步规则”和 `test/sync.test.js`。
 
 ## TextMate Scope
 
