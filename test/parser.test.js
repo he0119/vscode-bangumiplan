@@ -9,10 +9,10 @@ const {
   applyCurrentTimeToEntryLine,
   locateEntrySegments,
   findBgmIdLinks,
-} = require("../parser.js");
+} = require("../src/parser.js");
 
 describe("entry regex sync", () => {
-  it("extension.js 与 tmLanguage.json 使用相同条目正则", () => {
+  it("parser.js 与 tmLanguage.json 使用相同条目正则", () => {
     const grammarPath = path.join(
       __dirname,
       "..",
