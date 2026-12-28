@@ -28,3 +28,7 @@ jobs:
       - name: Run tests (Other OS)
         run: npm test
         if: runner.os != 'Linux'
+
+      # 提前发现打包问题，避免发布时才失败
+      - name: Package extension
+        run: npm run package

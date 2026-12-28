@@ -173,9 +173,9 @@ BangumiPlan 支持以下多种格式，可以灵活组合使用：
 
 ### 打包安装
 
-1. 确保已安装 `@vscode/vsce` 工具：`npm install -g @vscode/vsce`
-2. 在扩展根目录运行：`vsce package`
-3. 生成的 `.vsix` 文件可以通过 VS Code 安装
+1. 安装依赖：`npm ci`（需要 Node.js 22 或更高版本）
+2. 在扩展根目录运行：`npm run package`
+3. 生成的 `dist/bangumiplan-<版本>.vsix` 可以通过 VS Code 安装
 
 ## 贡献
 

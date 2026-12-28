@@ -20,7 +20,8 @@
   ],
   "main": "./src/extension.js",
   "scripts": {
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "package": "node -e \"fs.mkdirSync('dist', { recursive: true })\" && vsce package --out dist"
   },
   "overrides": {
     "diff": "^8.0.3",
@@ -89,6 +90,7 @@
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.3.0",
     "@vscode/test-cli": "^0.0.12",
-    "@vscode/test-electron": "^2.5.2"
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^4.1.1"
   }
 }
