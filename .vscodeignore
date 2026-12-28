@@ -1,6 +1,7 @@
 .github/**
 .vscode/**
 .vscode-test/**
+dist/**
 test/**
 .bumpversion.toml
 .gitattributes

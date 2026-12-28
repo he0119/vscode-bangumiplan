@@ -1,20 +1,193 @@
-on:
-  push:
-    tags:
-      - "*"
+name: Release
 
-name: Deploy Extension
+# 手动触发：读取 package.json 的版本号 → 测试并打包 → 在 main 最新提交上建 v<版本> 标签和 GitHub Release → 发布到插件商店。
+#
+# 标签由这个工作流自己创建。用 GITHUB_TOKEN 创建的标签不会再触发其他工作流，所以全部步骤放在同一次运行里。
+#
+# 商店发布使用 Trusted Publishing：GitHub 为每次运行签发短期身份凭据，仓库里不保存商店令牌。
+# 前提是在发布者 he0119 的管理页面里，为本仓库的 release.yml 建过 Trusted Publishing 策略。
+#
+# 先建 Release 再发布商店：商店发布失败时，安装包已经在 Release 里，
+# 可以只重跑失败的任务，或者勾选 publish_existing 重新上传同一个安装包。
+on:
+  workflow_dispatch:
+    inputs:
+      publish_existing:
+        description: 不重新打包，只把当前版本 GitHub Release 里的安装包发布到商店
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  build:
+    name: 测试并打包
+    if: ${{ !inputs.publish_existing }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      tag_exists: ${{ steps.version.outputs.tag_exists }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
+      # 避免把分支代码或过期的提交发布出去
+      - name: 确认在 main 的最新提交上运行
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::请从 main 分支触发（当前是 $GITHUB_REF）"
+            exit 1
+          fi
+          main_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$GITHUB_SHA" != "$main_sha" ]; then
+            echo "::error::main 上有更新的提交，请重新触发（本次 $GITHUB_SHA，最新 $main_sha）"
+            exit 1
+          fi
+
+      # 标签名由 package.json 的版本号得出，两者不会对不上。
+      # 标签已经指向本次提交时，说明是失败后重跑，可以继续。
+      - name: 读取版本号，检查标签是否可用
+        id: version
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          existing="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
+          if [ -n "$existing" ] && [ "$existing" != "$GITHUB_SHA" ]; then
+            echo "::error::标签 $tag 已经指向其他提交 $existing，请先更新版本号"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "tag_exists=$([ -n "$existing" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "准备发布 $tag"
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm ci
-      - name: Publish to Visual Studio Marketplace
-        uses: HaaLeo/publish-vscode-extension@v2
+          node-version: 22.x
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 运行测试
+        run: xvfb-run -a npm test
+
+      - name: 打包
+        run: npm run package
+
+      - uses: actions/upload-artifact@v4
         with:
-          pat: ${{ secrets.VS_MARKETPLACE_TOKEN }}
-          registryUrl: https://marketplace.visualstudio.com
+          name: vsix
+          path: dist/*.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: 创建标签和 GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: dist
+
+      - name: 创建标签
+        if: ${{ needs.build.outputs.tag_exists != 'true' }}
+        run: |
+          # 只重跑本任务时，标签可能在上一次已经建好
+          existing="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" \
+            --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")"
+          if [ "$existing" = "$GITHUB_SHA" ]; then
+            echo "标签 $TAG 已指向本次提交，跳过创建"
+            exit 0
+          fi
+          gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null
+          echo "已创建标签 $TAG → $GITHUB_SHA"
+
+      # 发布说明沿用 Release Drafter 起草的内容；草稿的版本号是它自己推算的，这里改成实际版本。
+      # 安装包先传到草稿再公开，公开时附件就是完整的。
+      - name: 发布 GitHub Release 并附上安装包
+        run: |
+          if gh api "repos/$GH_REPO/releases/tags/$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG 已公开，只更新安装包"
+            gh release upload "$TAG" dist/*.vsix --clobber
+            exit 0
+          fi
+          draft="$(gh api "repos/$GH_REPO/releases" \
+            --jq '[.[] | select(.draft and .author.login == "github-actions[bot]")][0].tag_name // empty')"
+          if [ -n "$draft" ]; then
+            echo "使用 Release Drafter 的草稿 $draft"
+            gh release upload "$draft" dist/*.vsix --clobber
+            gh release edit "$draft" --tag "$TAG" --title "$TAG" --verify-tag --draft=false --latest
+          else
+            gh release create "$TAG" dist/*.vsix --title "$TAG" --verify-tag --generate-notes --latest
+          fi
+
+  publish:
+    name: 发布到插件商店
+    needs: release
+    # 只上传已有安装包时，前面的任务会被跳过
+    if: ${{ !cancelled() && (needs.release.result == 'success' || inputs.publish_existing) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # 申请短期身份凭据
+    env:
+      OPEN_VSX_TOKEN: ${{ secrets.OPEN_VSX_TOKEN }}
+    steps:
+      - name: 确认从 main 触发
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::请从 main 分支触发（当前是 $GITHUB_REF）"
+          exit 1
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      # 发布的一定是 Release 里的那个安装包，和用户手动下载的完全相同
+      - name: 下载并核对安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          file="$name-$version.vsix"
+          gh release download "v$version" --pattern "$file" --dir dist
+          unzip -p "dist/$file" extension/package.json | node -e '
+            const assert = require("node:assert/strict");
+            const expected = require("./package.json");
+            const actual = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            for (const key of ["name", "publisher", "version"]) {
+              assert.equal(actual[key], expected[key], key);
+            }
+          '
+
+      - name: 发布到 Visual Studio Marketplace
+        run: npx --no-install vsce publish --packagePath dist/*.vsix --oidc --skip-duplicate
+
+      # 可选：供 VSCodium 等编辑器安装。没有配置 OPEN_VSX_TOKEN 时跳过
+      - name: 发布到 Open VSX
+        if: ${{ env.OPEN_VSX_TOKEN != '' }}
+        run: npx --yes ovsx@1.3.0 publish dist/*.vsix --skip-duplicate
+        env:
+          OVSX_PAT: ${{ secrets.OPEN_VSX_TOKEN }}

@@ -53,13 +53,25 @@ BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划
 
 ```bash
 npm test
-vsce package
+npm run package
 ```
 
 - `npm test` 通过 `@vscode/test-cli` 运行 Mocha 测试。
+- `npm run package` 把安装包生成到 `dist/`，需要 Node.js 22 或更高版本。
 - 手动调试扩展时，在 VS Code 中按 F5 启动 Extension Development Host。
 
-## 发布规范
+## 发布新版本
+
+1. 用 `bump-my-version bump <major|minor|patch>` 更新版本号和更新日志，合入 `main`。不要手动创建标签。
+2. 在 GitHub Actions 里从 `main` 手动运行 `Release` 工作流。它会测试、打包、创建 `v<版本>` 标签和 GitHub Release，再发布到 VS Code 插件商店。
+3. 如果只有商店发布失败，重跑失败的任务；也可以重新运行工作流并勾选 `publish_existing`，上传 Release 里已有的安装包。
+
+- 商店发布使用 Trusted Publishing，不保存商店令牌。发布者 `he0119` 的管理页面里必须有对应本仓库 `release.yml` 的策略，改工作流文件名时要同步更新策略。
+- `@vscode/vsce` 不能低于 4.1.0，更早的版本换取发布凭据时会失败。
+- GitHub Release 的说明来自 Release Drafter 的草稿，不要手动公开草稿，否则会提前创建标签。
+- Open VSX 是可选的，没有配置 `OPEN_VSX_TOKEN` 时跳过。
+
+## 提交规范
 
 - 提交信息使用约定式提交格式，例如 `feat: 添加当前时间代码操作`。
 - 新建分支使用约定式提交风格的类型前缀，例如 `feat/add-current-time-action` 或 `fix/entry-parser-date`。
