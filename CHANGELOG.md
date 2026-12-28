@@ -6,6 +6,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Added
+
+- 支持把 `.bp` 文件与 Bangumi 动画收藏互相同步，写入前可逐条勾选确认。
+
 ## [0.3.1] - 2026-06-28
 
 ## [0.3.0] - 2026-06-02
