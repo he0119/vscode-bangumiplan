@@ -67,6 +67,7 @@ describe("同步命令", () => {
       const request = {
         method: options.method,
         path: url.pathname,
+        query: Object.fromEntries(url.searchParams),
         headers: options.headers,
         body: options.body && JSON.parse(options.body),
       };
@@ -133,6 +134,63 @@ describe("同步命令", () => {
     );
     assert.strictEqual(requests[0].headers.Authorization, "Bearer token");
     assert.match(messages.at(-1), /本地修改 1 条，Bangumi 修改 1 条/);
+  });
+
+  // 收藏共 count 条，按请求的偏移量分页返回
+  const serveCollections = (count) => {
+    routes["GET /v0/users/tester/collections"] = ({ query }) => {
+      const offset = Number(query.offset);
+      const size = Math.min(Number(query.limit), count - offset);
+      return json({
+        total: count,
+        data: Array.from({ length: size }, (_, i) => ({
+          subject_id: offset + i + 1,
+          subject_type: 1,
+          type: 2,
+          updated_at: "2025-08-19T22:04:30+08:00",
+          subject: { name: "书", name_cn: "", date: null },
+        })),
+      });
+    };
+  };
+
+  it("读取收藏时按已读条数显示进度", async () => {
+    await open("正在看:\n    动画:\n        甲\n");
+    serveCollections(120);
+    const reports = [];
+    stub(vscode.window, "withProgress", (options, task) =>
+      task(
+        { report: (value) => reports.push({ title: options.title, ...value }) },
+        new vscode.CancellationTokenSource().token
+      )
+    );
+    await controller.sync(DIRECTION.BOTH);
+    const reading = reports.filter((report) => /读取/.test(report.title));
+    assert.deepStrictEqual(
+      reading.map((report) => report.message),
+      ["50/120", "100/120", "120/120"]
+    );
+    const sum = reading.reduce((total, report) => total + report.increment, 0);
+    assert.ok(Math.abs(sum - 100) < 1e-6, String(sum));
+  });
+
+  it("读取收藏时取消，不再继续请求，也不改文件", async () => {
+    const text = "正在看:\n    动画:\n        [1]甲 √√\n";
+    const document = await open(text);
+    serveCollections(120);
+    stub(vscode.window, "withProgress", (options, task) => {
+      const source = new vscode.CancellationTokenSource();
+      return task({ report: () => source.cancel() }, source.token);
+    });
+    const respond = globalThis.fetch;
+    stub(globalThis, "fetch", async (url, options) => {
+      options.signal.throwIfAborted();
+      return respond(url, options);
+    });
+    await controller.sync(DIRECTION.BOTH);
+    assert.strictEqual(requests.length, 2);
+    assert.deepStrictEqual(messages, []);
+    assert.strictEqual(document.getText(), text);
   });
 
   it("放弃或全部取消勾选时什么都不改", async () => {

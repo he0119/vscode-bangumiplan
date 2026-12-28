@@ -155,24 +155,38 @@ class SyncController {
     const { version } = document;
     const { entries, headings } = parsePlan(document.getText());
 
-    const plan = await this.withProgress(
-      "Bangumi 同步",
+    const collections = await this.withProgress(
+      "正在读取 Bangumi 收藏",
       token,
       async (api, progress) => {
-        progress.report({ message: "正在读取收藏" });
         const user = await api.getMe();
-        const collections = await api.getCollections(user.username);
-        progress.report({ message: "正在比较条目" });
-        return buildSyncPlan({
+        let reported = 0;
+        return api.getCollections(user.username, (loaded, total) => {
+          progress.report({
+            message: `${loaded}/${total}`,
+            increment: total > 0 ? ((loaded - reported) / total) * 100 : 0,
+          });
+          reported = loaded;
+        });
+      }
+    );
+    if (!collections) return;
+
+    const plan = await this.withProgress(
+      "正在比较条目",
+      token,
+      (api, progress) =>
+        buildSyncPlan({
           entries,
           collections,
           direction,
-          search: (name) => {
-            progress.report({ message: `正在搜索“${name}”` });
-            return api.searchAnime(name);
+          search: async (name, index, total) => {
+            progress.report({ message: `搜索 ${index}/${total}：${name}` });
+            const results = await api.searchAnime(name);
+            progress.report({ increment: 100 / total });
+            return results;
           },
-        });
-      }
+        })
     );
     if (!plan) return;
 

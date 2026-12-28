@@ -83,24 +83,29 @@ class BangumiApi {
     return this.request("GET", "/v0/me");
   }
 
-  /** 依次读取所有分页 */
-  async getAllPages(path, query, limit) {
+  /**
+   * 依次读取所有分页
+   * @param {(loaded: number, total: number) => void} [onProgress] - 每读完一页调用一次
+   */
+  async getAllPages(path, query, limit, onProgress) {
     const items = [];
     for (;;) {
       const page = await this.request("GET", path, {
         query: { ...query, limit, offset: items.length },
       });
       items.push(...page.data);
+      onProgress?.(items.length, page.total);
       if (page.data.length === 0 || items.length >= page.total) return items;
     }
   }
 
   /** 用户的全部收藏，包括所有条目类型 */
-  getCollections(username) {
+  getCollections(username, onProgress) {
     return this.getAllPages(
       `/v0/users/${encodeURIComponent(username)}/collections`,
       {},
-      COLLECTION_PAGE_SIZE
+      COLLECTION_PAGE_SIZE,
+      onProgress
     );
   }
 
