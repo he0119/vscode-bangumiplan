@@ -12,23 +12,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@v4
+      # Node.js 用 GitHub 运行环境自带的版本
+      - name: 安装 pnpm
+        uses: pnpm/setup@v3
         with:
-          node-version: 22.x
-          cache: "npm"
+          version: 12
+          cache: true
 
-      - name: Install dependencies
-        run: npm ci
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
 
-      - name: Run tests (Linux)
-        run: xvfb-run -a npm test
-        if: runner.os == 'Linux'
-
-      - name: Run tests (Other OS)
-        run: npm test
-        if: runner.os != 'Linux'
+      # 先编译和打包，再运行全部测试。xvfb-run 提供虚拟显示器，VS Code 需要它才能启动
+      - name: 构建并测试
+        run: xvfb-run -a pnpm run test:all
 
       # 提前发现打包问题，避免发布时才失败
-      - name: Package extension
-        run: npm run package
+      - name: 试打包
+        run: pnpm run package
