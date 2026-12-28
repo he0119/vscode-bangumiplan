@@ -4,11 +4,12 @@ BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划
 
 ## 核心文件
 
-- `parser.js`：条目解析、片段定位、BGM 链接扫描、当前时间格式化。
-- `extension.js`：注册 VS Code provider 和 code action，调用 `parser.js`。
+- `src/parser.js`：条目解析、片段定位、BGM 链接扫描、当前时间格式化。
+- `src/extension.js`：注册 VS Code provider 和 code action，调用 `parser.js`。
 - `syntaxes/bangumiplan.tmLanguage.json`：TextMate 语法高亮。
 - `language-configuration.json`：语言括号和自动闭合配置。
-- `test/entryRegex.test.js`：解析规则测试。
+- `test/*.test.js`：自动测试，文件名与 `src/` 下的源码对应，例如 `test/parser.test.js` 测试 `src/parser.js`。
+- `test/samples/*.bp`：手动查看语法高亮用的样例文件，自动测试不读取。
 
 ## BangumiPlan 格式
 
@@ -28,11 +29,11 @@ BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划
 
 ## 必守规则
 
-- 条目解析正则必须在 `parser.js` 的 `ENTRY_REGEX_SOURCE` 和 `syntaxes/bangumiplan.tmLanguage.json` 保持同步，捕获组 1-7 的语义不能漂移。
-- 改动条目语法时，同步更新解析、TextMate 高亮、hover/code action 相关逻辑和 `test/entryRegex.test.js`。
+- 条目解析正则必须在 `src/parser.js` 的 `ENTRY_REGEX_SOURCE` 和 `syntaxes/bangumiplan.tmLanguage.json` 保持同步，捕获组 1-7 的语义不能漂移。
+- 改动条目语法时，同步更新解析、TextMate 高亮、hover/code action 相关逻辑和 `test/parser.test.js`。
 - Hover 使用 `locateEntrySegments()` 按字符位置判断标题、进度、说明、日期等片段；新增 token 时要维护对应 range。
 - BGM ID 使用 `[123456]`，链接目标是 `https://bgm.tv/subject/{id}`。
-- `parser.js` 导出的解析工具供扩展和测试共用，不要把重复解析逻辑写回 `extension.js`。
+- `src/parser.js` 导出的解析工具供扩展和测试共用，不要把重复解析逻辑写回 `src/extension.js`。
 
 ## TextMate Scope
 

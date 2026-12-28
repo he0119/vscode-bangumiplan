@@ -1,4 +1,10 @@
+.github/**
 .vscode/**
 .vscode-test/**
+test/**
+.bumpversion.toml
+.gitattributes
 .gitignore
-vsc-extension-quickstart.md
+.markdownlint.json
+.vscode-test.js
+AGENTS.md
