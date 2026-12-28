@@ -188,13 +188,17 @@ describe("比较本地条目和 Bangumi 收藏", () => {
     const found = { 甲乙丙: [7, "甲乙丙"], 毫不相干: [8, "另一部作品"] };
     const searched = [];
     const result = await plan(text, [], {
-      search: async (name) => {
-        searched.push(name);
+      search: async (name, index, total) => {
+        searched.push([name, index, total]);
         if (!found[name]) return [];
         return [{ id: found[name][0], name: "", name_cn: found[name][1] }];
       },
     });
-    assert.deepStrictEqual(searched, ["甲乙丙", "毫不相干", "搜不到"]);
+    assert.deepStrictEqual(searched, [
+      ["甲乙丙", 1, 3],
+      ["毫不相干", 2, 3],
+      ["搜不到", 3, 3],
+    ]);
     assert.deepStrictEqual(
       result.remoteChanges.map((c) => [c.subjectId, c.picked]),
       [

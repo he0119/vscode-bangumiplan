@@ -161,7 +161,8 @@ function seasonName(season) {
  * @param {object[]} options.entries - parsePlan 得到的本地条目
  * @param {object[]} options.collections - 接口返回的全部收藏（所有类型）
  * @param {string} options.direction - DIRECTION 之一
- * @param {(name: string) => Promise<object[]>} options.search - 按名称搜索动画条目
+ * @param {(name: string, index: number, total: number) => Promise<object[]>} options.search
+ *   按名称搜索动画条目，index 从 1 开始，total 是需要搜索的总数
  */
 async function buildSyncPlan({ entries, collections, direction, search }) {
   const toBangumi = direction !== DIRECTION.FROM_BANGUMI;
@@ -313,6 +314,10 @@ async function buildSyncPlan({ entries, collections, direction, search }) {
     }
   }
 
+  const searchTotal = withoutMatch.filter(
+    (local) => local.status === STATUS.COMPLETED
+  ).length;
+  let searchIndex = 0;
   for (const local of toBangumi ? withoutMatch : []) {
     if (local.status !== STATUS.COMPLETED) {
       plan.notes.push(
@@ -320,7 +325,8 @@ async function buildSyncPlan({ entries, collections, direction, search }) {
       );
       continue;
     }
-    const results = await search(local.name);
+    searchIndex += 1;
+    const results = await search(local.name, searchIndex, searchTotal);
     const names = (subject) => [subject.name, subject.name_cn];
     const confident = findBestMatch(
       local.name,
