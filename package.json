@@ -18,14 +18,19 @@
   "keywords": [
     "bangumi"
   ],
-  "main": "./src/extension.js",
+  "main": "./dist/extension.js",
   "scripts": {
-    "test": "vscode-test",
-    "package": "node -e \"fs.mkdirSync('dist', { recursive: true })\" && vsce package --out dist"
-  },
-  "overrides": {
-    "diff": "^8.0.3",
-    "serialize-javascript": "^7.0.5"
+    "compile": "tsc -p .",
+    "check": "tsc -p . --noEmit",
+    "watch": "tsc -p . --watch",
+    "bundle": "node scripts/bundle.mjs",
+    "watch:bundle": "node scripts/bundle.mjs --watch",
+    "build": "pnpm run compile && pnpm run bundle",
+    "test": "node --test \"out/core/*.test.js\"",
+    "test:vscode": "vscode-test",
+    "test:all": "pnpm run build && pnpm test && pnpm run test:vscode",
+    "vscode:prepublish": "pnpm run build",
+    "package": "vsce package --out dist"
   },
   "contributes": {
     "commands": [
@@ -88,9 +93,12 @@
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
-    "@types/node": "^24.3.0",
+    "@types/node": "^22.18.0",
+    "@types/vscode": "~1.103.0",
     "@vscode/test-cli": "^0.0.12",
     "@vscode/test-electron": "^2.5.2",
-    "@vscode/vsce": "^4.1.1"
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "5.9.3"
   }
 }

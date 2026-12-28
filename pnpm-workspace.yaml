@@ -1,0 +1,11 @@
+# 决定哪些依赖可以在安装时运行自己的脚本。
+# esbuild：安装时要准备可执行文件，必须允许。
+# @vscode/vsce-sign：只在给安装包签名时使用，这里不签名，不必运行。
+allowBuilds:
+  "@vscode/vsce-sign": false
+  esbuild: true
+
+# 测试工具间接用到的旧版本有安全问题，统一换成修复后的版本
+overrides:
+  diff: ^8.0.3
+  serialize-javascript: ^7.0.5

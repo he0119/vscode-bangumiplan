@@ -1,18 +1,19 @@
 # BangumiPlan 协作指南
 
-BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划，提供语法高亮、悬浮提示、BGM 链接、条目时间操作和 Bangumi 收藏同步。
+BangumiPlan 是用 TypeScript 编写的 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划，提供语法高亮、悬浮提示、BGM 链接、条目时间操作和 Bangumi 收藏同步。
 
 ## 核心文件
 
-- `src/parser.js`：条目解析、片段定位、BGM 链接扫描、当前时间格式化。
-- `src/extension.js`：注册 VS Code provider 和 code action，调用 `parser.js`。
-- `src/plan.js`：解析整个 `.bp` 文件并重新生成内容，条目行的解析调用 `parser.js`。
-- `src/sync.js`：比较本地条目和 Bangumi 收藏，列出要做的更改；不联网，也不依赖 VS Code。
-- `src/bangumiApi.js`：访问 Bangumi 接口。
-- `src/syncCommand.js`：同步命令、访问令牌保存、确认界面和写入。
+- `src/core/parser.ts`：条目解析、片段定位、BGM 链接扫描、当前时间格式化。
+- `src/extension.ts`：扩展入口，注册 VS Code provider 和 code action，调用 `parser.ts`。
+- `src/core/plan.ts`：解析整个 `.bp` 文件并重新生成内容，条目行的解析调用 `parser.ts`。
+- `src/core/sync.ts`：比较本地条目和 Bangumi 收藏，列出要做的更改；不联网。
+- `src/core/bangumiApi.ts`：访问 Bangumi 接口。
+- `src/syncCommand.ts`：同步命令、访问令牌保存、确认界面和写入。
 - `syntaxes/bangumiplan.tmLanguage.json`：TextMate 语法高亮。
 - `language-configuration.json`：语言括号和自动闭合配置。
-- `test/*.test.js`：自动测试，文件名与 `src/` 下的源码对应，例如 `test/parser.test.js` 测试 `src/parser.js`。
+- `*.test.ts`：自动测试，放在被测源码旁边，例如 `src/core/parser.test.ts` 测试 `src/core/parser.ts`。
+- `scripts/bundle.mjs`：用 esbuild 把扩展打包成 `dist/extension.js`。
 - `test/samples/*.bp`：手动查看语法高亮用的样例文件，自动测试不读取。
 
 ## BangumiPlan 格式
@@ -33,13 +34,14 @@ BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划
 
 ## 必守规则
 
-- 条目解析正则必须在 `src/parser.js` 的 `ENTRY_REGEX_SOURCE` 和 `syntaxes/bangumiplan.tmLanguage.json` 保持同步，捕获组 1-7 的语义不能漂移。
-- 改动条目语法时，同步更新解析、TextMate 高亮、hover/code action 相关逻辑和 `test/parser.test.js`。
+- `src/core/` 不能导入 `vscode`，这样测试不用启动 VS Code。
+- 条目解析正则必须在 `src/core/parser.ts` 的 `ENTRY_REGEX_SOURCE` 和 `syntaxes/bangumiplan.tmLanguage.json` 保持同步，捕获组 1-7 的语义不能漂移。
+- 改动条目语法时，同步更新解析、TextMate 高亮、hover/code action 相关逻辑和 `src/core/parser.test.ts`。
 - Hover 使用 `locateEntrySegments()` 按字符位置判断标题、进度、说明、日期等片段；新增 token 时要维护对应 range。
 - BGM ID 使用 `[123456]`，链接目标是 `https://bgm.tv/subject/{id}`。
-- `src/parser.js` 导出的解析工具供扩展和测试共用，不要把重复解析逻辑写回 `src/extension.js`。
+- `src/core/parser.ts` 导出的解析工具供扩展和测试共用，不要把重复解析逻辑写回 `src/extension.ts`。
 - 同步时，本地文件和 Bangumi 的任何写入都必须先经用户勾选确认；看不懂的行要报错停止，不能跳过，否则重新生成文件时会丢失内容。
-- 改动同步规则时，同步更新 `README.md` 的“同步规则”和 `test/sync.test.js`。
+- 改动同步规则时，同步更新 `README.md` 的“同步规则”和 `src/core/sync.test.ts`。
 
 ## TextMate Scope
 
@@ -52,12 +54,20 @@ BangumiPlan 是 VS Code 扩展，用 `.bp` 文件记录动画/媒体观看计划
 ## 开发命令
 
 ```bash
-npm test
-npm run package
+pnpm install          # 安装依赖
+pnpm run check        # 只做类型检查
+pnpm run build        # 编译到 out/，并打包成 dist/extension.js
+pnpm test             # 运行 src/core 的测试
+pnpm run test:vscode  # 在 VS Code 里运行同步命令的测试
+pnpm run test:all     # 构建并运行全部测试
+pnpm run package      # 生成安装包
 ```
 
-- `npm test` 通过 `@vscode/test-cli` 运行 Mocha 测试。
-- `npm run package` 把安装包生成到 `dist/`，需要 Node.js 22 或更高版本。
+- 工具和目录结构与 [maa-node-test](https://github.com/he0119/maa-node-test) 保持一致，需要 Node.js 22 或更高版本和 pnpm 12。
+- `pnpm test` 和 `pnpm run test:vscode` 运行的是编译结果，改完源码要先 `pnpm run build`。
+- `src/core` 的测试用 `node:test`；`src/*.test.ts` 要启动 VS Code，用 Mocha 编写，由 `@vscode/test-cli` 运行。没有显示器的 Linux 上要在命令前加 `xvfb-run -a`。
+- `dist/` 和 `out/` 是生成的文件，不提交。每次打包会清空 `dist/`。
+- 代码格式：4 个空格缩进，每行最多 120 个字符，花括号内侧不加空格。
 - 手动调试扩展时，在 VS Code 中按 F5 启动 Extension Development Host。
 
 ## 发布新版本

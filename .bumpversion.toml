@@ -9,13 +9,6 @@ search = "\"version\": \"{current_version}\""
 replace = "\"version\": \"{new_version}\""
 
 [[tool.bumpversion.files]]
-filename = "package-lock.json"
-# 只改插件自己的版本号，依赖可能碰巧是相同的版本
-regex = true
-search = "(\"name\": \"bangumiplan\",\\s+\"version\": )\"{current_version}\""
-replace = "\\1\"{new_version}\""
-
-[[tool.bumpversion.files]]
 filename = "CHANGELOG.md"
 search = "## [Unreleased]"
 replace = "## [Unreleased]\n\n## [{new_version}] - {now:%Y-%m-%d}"
